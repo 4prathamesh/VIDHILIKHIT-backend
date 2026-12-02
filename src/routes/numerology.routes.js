@@ -7,7 +7,7 @@ const {
   compatibilitySchema,
 } = require("../validations/numerology.validation");
 const {
-  numerologyReportSchema,
+  generateNumerologyReportSchema,
 } = require("../validations/numerology-report.validation");
 const numerologyReportController = require("../controllers/numerology-report.controller");
 const { verifyToken } = require("../utils/token");
@@ -31,17 +31,89 @@ function optionalAuthenticate(req, res, next) {
 router.use(optionalAuthenticate);
 
 /**
- * @route   POST /api/v1/numerology/report/download
- * @desc    Generate and download a detailed 10-page Chaldean numerology report
+ * @route   POST /api/v1/numerology/report/generate
+ * @desc    Generate complete 22-section Chaldean Numerology Report & optional async PDF
  * @access  Public / Token-assisted
  */
 router.post(
-  "/report/download",
-  validate(numerologyReportSchema),
+  "/report/generate",
+  validate(generateNumerologyReportSchema),
   (req, res, next) => {
-    numerologyReportController.download(req, res, next);
+    numerologyReportController.generate(req, res, next);
   },
 );
+
+/**
+ * @route   GET /api/v1/numerology/reports
+ * @desc    List saved Chaldean Numerology Reports
+ * @access  Public / Token-assisted
+ */
+router.get("/reports", (req, res, next) => {
+  numerologyReportController.listReports(req, res, next);
+});
+
+/**
+ * @route   GET /api/v1/numerology/compound-numbers/:compoundNumber
+ * @desc    Read-only lookup for Chaldean Compound Numbers 1-52 Knowledge Base
+ * @access  Public / Token-assisted
+ */
+router.get("/compound-numbers/:compoundNumber", (req, res, next) => {
+  numerologyReportController.getCompoundNumber(req, res, next);
+});
+
+/**
+ * @route   GET /api/v1/numerology/report/:reportId/core-calculations
+ * @desc    Modular endpoint for Sections 1-6
+ * @access  Public / Token-assisted
+ */
+router.get("/report/:reportId/core-calculations", (req, res, next) => {
+  numerologyReportController.getCoreCalculations(req, res, next);
+});
+
+/**
+ * @route   GET /api/v1/numerology/report/:reportId/life-profile
+ * @desc    Modular endpoint for Sections 7-13
+ * @access  Public / Token-assisted
+ */
+router.get("/report/:reportId/life-profile", (req, res, next) => {
+  numerologyReportController.getLifeProfile(req, res, next);
+});
+
+/**
+ * @route   GET /api/v1/numerology/report/:reportId/cycles-optimization
+ * @desc    Modular endpoint for Sections 14-22
+ * @access  Public / Token-assisted
+ */
+router.get("/report/:reportId/cycles-optimization", (req, res, next) => {
+  numerologyReportController.getCyclesOptimization(req, res, next);
+});
+
+/**
+ * @route   GET /api/v1/numerology/report/:reportId/pdf/status
+ * @desc    Check async Numerology PDF generation status
+ * @access  Public / Token-assisted
+ */
+router.get("/report/:reportId/pdf/status", (req, res, next) => {
+  numerologyReportController.getPdfStatus(req, res, next);
+});
+
+/**
+ * @route   GET /api/v1/numerology/report/:reportId/pdf/download
+ * @desc    Stream generated localized Numerology Report PDF
+ * @access  Public / Token-assisted
+ */
+router.get("/report/:reportId/pdf/download", (req, res, next) => {
+  numerologyReportController.downloadPdf(req, res, next);
+});
+
+/**
+ * @route   GET /api/v1/numerology/report/:reportId
+ * @desc    Retrieve complete 22-section Numerology Report JSON
+ * @access  Public / Token-assisted
+ */
+router.get("/report/:reportId", (req, res, next) => {
+  numerologyReportController.getReport(req, res, next);
+});
 
 /**
  * @route   POST /api/v1/numerology/calculate

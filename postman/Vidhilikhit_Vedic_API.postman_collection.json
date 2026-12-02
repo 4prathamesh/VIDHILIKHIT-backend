@@ -1809,6 +1809,255 @@
           }
         }
       ]
+    },
+    {
+      "name": "Flow 13: Complete Chaldean Numerology Report (22 Sections & 1-52 KB)",
+      "item": [
+        {
+          "name": "13.1 Generate Complete 22-Section Numerology Report",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status code is 201\", function () { pm.response.to.have.status(201); });",
+                  "var res = pm.response.json();",
+                  "if (res.data && res.data.reportId) {",
+                  "    pm.environment.set(\"numerologyReportId\", res.data.reportId);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"profileId\": \"prof_01\",\n  \"fullName\": \"Aarav Rajesh Kulkarni\",\n  \"nameUsedForCalculation\": \"AARAV RAJESH KULKARNI\",\n  \"dob\": \"1995-03-15\",\n  \"gender\": \"male\",\n  \"targetDate\": \"2026-11-29\",\n  \"system\": \"chaldean\",\n  \"language\": \"en\",\n  \"includeNameOptimization\": true,\n  \"alternativeNames\": [\n    \"Aarav R Kulkarni\",\n    \"Aaravv Rajesh Kulkarni\"\n  ],\n  \"partner\": {\n    \"fullName\": \"Ananya Deshmukh\",\n    \"dob\": \"1997-08-22\"\n  },\n  \"includePdf\": true\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/numerology/report/generate",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "numerology",
+                "report",
+                "generate"
+              ]
+            }
+          }
+        },
+        {
+          "name": "13.2 Get Complete 22-Section Numerology Report",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/numerology/report/{{numerologyReportId}}?lang=en",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "numerology",
+                "report",
+                "{{numerologyReportId}}"
+              ],
+              "query": [
+                {
+                  "key": "lang",
+                  "value": "en"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "13.3 Get Core Calculations (Sections 1-6)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/numerology/report/{{numerologyReportId}}/core-calculations?lang=en",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "numerology",
+                "report",
+                "{{numerologyReportId}}",
+                "core-calculations"
+              ],
+              "query": [
+                {
+                  "key": "lang",
+                  "value": "en"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "13.4 Get Life Profile (Sections 7-13)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/numerology/report/{{numerologyReportId}}/life-profile?lang=en",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "numerology",
+                "report",
+                "{{numerologyReportId}}",
+                "life-profile"
+              ],
+              "query": [
+                {
+                  "key": "lang",
+                  "value": "en"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "13.5 Get Cycles & Optimization (Sections 14-22)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/numerology/report/{{numerologyReportId}}/cycles-optimization?lang=en",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "numerology",
+                "report",
+                "{{numerologyReportId}}",
+                "cycles-optimization"
+              ],
+              "query": [
+                {
+                  "key": "lang",
+                  "value": "en"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "13.6 Check Numerology PDF Status",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/numerology/report/{{numerologyReportId}}/pdf/status?lang=en",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "numerology",
+                "report",
+                "{{numerologyReportId}}",
+                "pdf",
+                "status"
+              ],
+              "query": [
+                {
+                  "key": "lang",
+                  "value": "en"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "13.7 Download Numerology PDF",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/numerology/report/{{numerologyReportId}}/pdf/download?lang=en",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "numerology",
+                "report",
+                "{{numerologyReportId}}",
+                "pdf",
+                "download"
+              ],
+              "query": [
+                {
+                  "key": "lang",
+                  "value": "en"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "13.8 List Saved Numerology Reports",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/numerology/reports?page=1&limit=10",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "numerology",
+                "reports"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "limit",
+                  "value": "10"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "13.9 Compound Number Knowledge Base Lookup (1-52)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/numerology/compound-numbers/15?lang=en",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "numerology",
+                "compound-numbers",
+                "15"
+              ],
+              "query": [
+                {
+                  "key": "lang",
+                  "value": "en"
+                }
+              ]
+            }
+          }
+        }
+      ]
     }
   ]
 }
