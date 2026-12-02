@@ -2058,6 +2058,256 @@
           }
         }
       ]
+    },
+    {
+      "name": "Flow 14: Advanced Matchmaking Report (26 Sections)",
+      "item": [
+        {
+          "name": "14.1 Generate Advanced Matchmaking Report",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status code is 201\", function () { pm.response.to.have.status(201); });",
+                  "var res = pm.response.json();",
+                  "if (res.data && res.data.reportId) {",
+                  "    pm.environment.set(\"matchmakingReportId\", res.data.reportId);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"matchId\": \"match_83921\",\n  \"profileId\": \"prof_01\",\n  \"language\": \"mr\",\n  \"chartStyle\": \"north_indian\",\n  \"ayanamsa\": \"LAHIRI\",\n  \"nodeCalculationMode\": \"MEAN\",\n  \"includePdf\": true,\n  \"includeSections\": \"all\",\n  \"personA\": {\n    \"role\": \"groom\",\n    \"fullName\": \"Aarav Rajesh Kulkarni\",\n    \"gender\": \"male\",\n    \"dob\": \"1995-03-15\",\n    \"tob\": \"10:30\",\n    \"tobChoice\": \"exact\",\n    \"pob\": \"Pune, Maharashtra, India\",\n    \"latitude\": 18.5204,\n    \"longitude\": 73.8567,\n    \"timeZone\": \"Asia/Kolkata\"\n  },\n  \"personB\": {\n    \"role\": \"bride\",\n    \"fullName\": \"Ananya Vivek Deshmukh\",\n    \"gender\": \"female\",\n    \"dob\": \"1997-08-22\",\n    \"tob\": \"14:15\",\n    \"tobChoice\": \"approximate\",\n    \"pob\": \"Mumbai, Maharashtra, India\",\n    \"latitude\": 19.076,\n    \"longitude\": 72.8777,\n    \"timeZone\": \"Asia/Kolkata\"\n  }\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/matchmaking/report/generate",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "matchmaking",
+                "report",
+                "generate"
+              ]
+            }
+          }
+        },
+        {
+          "name": "14.2 Get Complete 26-Section Matchmaking Report",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/matchmaking/report/{{matchmakingReportId}}?lang=en",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "matchmaking",
+                "report",
+                "{{matchmakingReportId}}"
+              ],
+              "query": [
+                {
+                  "key": "lang",
+                  "value": "en"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "14.3 Get Kundali Comparison (Sections 1, 2, 8, 9, 10)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/matchmaking/report/{{matchmakingReportId}}/kundali-comparison?lang=mr",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "matchmaking",
+                "report",
+                "{{matchmakingReportId}}",
+                "kundali-comparison"
+              ],
+              "query": [
+                {
+                  "key": "lang",
+                  "value": "mr"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "14.4 Get Ashtakoota & Doshas (Sections 3, 4, 5, 6, 7, 20)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/matchmaking/report/{{matchmakingReportId}}/ashtakoota-doshas?lang=mr",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "matchmaking",
+                "report",
+                "{{matchmakingReportId}}",
+                "ashtakoota-doshas"
+              ],
+              "query": [
+                {
+                  "key": "lang",
+                  "value": "mr"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "14.5 Get Life Compatibility (Sections 11-19)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/matchmaking/report/{{matchmakingReportId}}/life-compatibility?lang=mr",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "matchmaking",
+                "report",
+                "{{matchmakingReportId}}",
+                "life-compatibility"
+              ],
+              "query": [
+                {
+                  "key": "lang",
+                  "value": "mr"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "14.6 Get Verdict & Technical References (Sections 21-26)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/matchmaking/report/{{matchmakingReportId}}/verdict-references?lang=mr",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "matchmaking",
+                "report",
+                "{{matchmakingReportId}}",
+                "verdict-references"
+              ],
+              "query": [
+                {
+                  "key": "lang",
+                  "value": "mr"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "14.7 Check Matchmaking Report PDF/HTML Status",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/matchmaking/report/{{matchmakingReportId}}/pdf/status?lang=mr",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "matchmaking",
+                "report",
+                "{{matchmakingReportId}}",
+                "pdf",
+                "status"
+              ],
+              "query": [
+                {
+                  "key": "lang",
+                  "value": "mr"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "14.8 Download Matchmaking Report (HTML / JSON)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/matchmaking/report/{{matchmakingReportId}}/pdf/download?lang=mr",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "matchmaking",
+                "report",
+                "{{matchmakingReportId}}",
+                "pdf",
+                "download"
+              ],
+              "query": [
+                {
+                  "key": "lang",
+                  "value": "mr"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "14.9 List Saved Matchmaking Reports",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/matchmaking/reports?page=1&limit=10",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "matchmaking",
+                "reports"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "limit",
+                  "value": "10"
+                }
+              ]
+            }
+          }
+        }
+      ]
     }
   ]
 }
