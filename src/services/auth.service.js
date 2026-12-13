@@ -1,13 +1,23 @@
 // Assumption: AuthService provides full spec compatibility while preserving backwards compatibility fields.
-const bcrypt = require('bcryptjs');
-const userDao = require('../daos/user.dao');
-const profileDao = require('../daos/profile.dao');
-const passwordResetDao = require('../daos/passwordReset.dao');
-const emailService = require('./email.service');
-const { signToken, signTokens, generateRandomToken, hashString } = require('../utils/token');
-const config = require('../config/env');
+const bcrypt = require("bcryptjs");
+const { OAuth2Client } = require("google-auth-library");
+const userDao = require("../daos/user.dao");
+const profileDao = require("../daos/profile.dao");
+const passwordResetDao = require("../daos/passwordReset.dao");
+const emailService = require("./email.service");
+const {
+  signToken,
+  signTokens,
+  generateRandomToken,
+  hashString,
+} = require("../utils/token");
+const config = require("../config/env");
 
 class AuthService {
+  constructor() {
+    this.googleOAuthClient = new OAuth2Client();
+  }
+
   /**
    * Registers a new user and creates their default 'self' birth details profile.
    */
@@ -16,27 +26,30 @@ class AuthService {
       fullName,
       email,
       password,
-      gender = 'male',
-      dob = '1995-03-15',
-      tob = '10:30:00',
-      tobChoice = 'exact',
-      pob = 'Mumbai, Maharashtra, India',
-      latitude = 19.0760,
+      gender = "male",
+      dob = "1995-03-15",
+      tob = "10:30:00",
+      tobChoice = "exact",
+      pob = "Mumbai, Maharashtra, India",
+      latitude = 19.076,
       longitude = 72.8777,
-      timeZone = 'Asia/Kolkata',
+      timeZone = "Asia/Kolkata",
       mobileNumber,
       termsAccepted,
       birthDetails = {},
     } = data;
 
-    const effectiveFullName = fullName || data.name || 'User';
+    const effectiveFullName = fullName || data.name || "User";
     const effectiveMobile = mobileNumber || data.phone || data.mobile || null;
-    const effectiveTimeZone = timeZone || data.timezone || 'Asia/Kolkata';
-    const effectiveTermsAccepted = termsAccepted !== undefined ? termsAccepted : data.terms_accepted;
+    const effectiveTimeZone = timeZone || data.timezone || "Asia/Kolkata";
+    const effectiveTermsAccepted =
+      termsAccepted !== undefined ? termsAccepted : data.terms_accepted;
 
     // Check if termsAccepted is explicitly rejected
     if (effectiveTermsAccepted === false) {
-      const err = new Error('Account creation rejected: Terms and conditions must be accepted.');
+      const err = new Error(
+        "Account creation rejected: Terms and conditions must be accepted.",
+      );
       err.statusCode = 400;
       throw err;
     }
@@ -44,7 +57,9 @@ class AuthService {
     // Check if email already registered
     const existing = await userDao.findByEmail(email);
     if (existing) {
-      const err = new Error('An account with this email address already exists.');
+      const err = new Error(
+        "An account with this email address already exists.",
+      );
       err.statusCode = 409;
       throw err;
     }
@@ -55,7 +70,7 @@ class AuthService {
     const effectiveDob = birthDetails.dob || dob;
     const effectiveTobChoice = birthDetails.tobChoice || tobChoice;
     const rawTob = birthDetails.tobTime || birthDetails.tob || tob;
-    const effectiveTob = effectiveTobChoice === 'not_sure' ? null : rawTob;
+    const effectiveTob = effectiveTobChoice === "not_sure" ? null : rawTob;
     const effectiveGender = birthDetails.gender || gender;
     const effectivePob = birthDetails.pob || pob;
 
@@ -65,24 +80,27 @@ class AuthService {
       mobileNumber: effectiveMobile,
       passwordHash,
       gender: effectiveGender,
-      avatarUrl: `https://cdn.vidhilikhit.com/avatars/${gender === 'female' ? 'default_female.jpg' : 'default_male.jpg'}`,
+      avatarUrl: `https://cdn.vidhilikhit.com/avatars/${gender === "female" ? "default_female.jpg" : "default_male.jpg"}`,
       termsAccepted: effectiveTermsAccepted !== false,
-      authProvider: 'local',
+      authProvider: "local",
       providerId: null,
     };
 
     const profilePayload = {
       dob: effectiveDob,
-      tob: effectiveTob || '12:00:00',
+      tob: effectiveTob || "12:00:00",
       tobChoice: effectiveTobChoice,
       gender: effectiveGender,
       pob: effectivePob,
-      latitude: parseFloat(latitude) || 19.0760,
+      latitude: parseFloat(latitude) || 19.076,
       longitude: parseFloat(longitude) || 72.8777,
       timeZone: effectiveTimeZone,
     };
 
-    const userId = await userDao.createUserWithProfile(userPayload, profilePayload);
+    const userId = await userDao.createUserWithProfile(
+      userPayload,
+      profilePayload,
+    );
     const userProfile = await userDao.findUserWithProfileById(userId);
 
     const tokens = signTokens({
@@ -91,10 +109,13 @@ class AuthService {
       email: userProfile.email,
     });
 
-    const isNotSure = effectiveTobChoice === 'not_sure';
-    const formattedDob = typeof userProfile.dob === 'string'
-      ? userProfile.dob.slice(0, 10)
-      : (userProfile.dob ? new Date(userProfile.dob).toISOString().slice(0, 10) : effectiveDob);
+    const isNotSure = effectiveTobChoice === "not_sure";
+    const formattedDob =
+      typeof userProfile.dob === "string"
+        ? userProfile.dob.slice(0, 10)
+        : userProfile.dob
+          ? new Date(userProfile.dob).toISOString().slice(0, 10)
+          : effectiveDob;
 
     return {
       user: {
@@ -105,7 +126,7 @@ class AuthService {
         avatar: userProfile.avatar,
         mobileNumber: userProfile.mobileNumber,
         termsAccepted: Boolean(userProfile.termsAccepted),
-        authProvider: userProfile.authProvider || 'local',
+        authProvider: userProfile.authProvider || "local",
         birthDetails: {
           dob: formattedDob,
           tob: isNotSure ? null : userProfile.tob,
@@ -130,14 +151,14 @@ class AuthService {
   async login(email, password) {
     const user = await userDao.findByEmail(email);
     if (!user) {
-      const err = new Error('Invalid email or password.');
+      const err = new Error("Invalid email or password.");
       err.statusCode = 401;
       throw err;
     }
 
     if (!user.password_hash) {
       const err = new Error(
-        `This account was created using ${user.auth_provider}. Please sign in with ${user.auth_provider}.`
+        `This account was created using ${user.auth_provider}. Please sign in with ${user.auth_provider}.`,
       );
       err.statusCode = 400;
       throw err;
@@ -145,7 +166,7 @@ class AuthService {
 
     const isMatch = await bcrypt.compare(password, user.password_hash);
     if (!isMatch) {
-      const err = new Error('Invalid email or password.');
+      const err = new Error("Invalid email or password.");
       err.statusCode = 401;
       throw err;
     }
@@ -165,13 +186,14 @@ class AuthService {
         gender: fullProfile.gender,
         avatar: fullProfile.avatar,
         mobileNumber: fullProfile.mobileNumber,
-        authProvider: fullProfile.authProvider || 'local',
+        authProvider: fullProfile.authProvider || "local",
         termsAccepted: Boolean(fullProfile.termsAccepted),
         activeProfileId: fullProfile.activeProfileId,
         birthDetails: {
           dob: fullProfile.dob,
-          tob: fullProfile.tobChoice === 'not_sure' ? null : fullProfile.tob,
-          tobTime: fullProfile.tobChoice === 'not_sure' ? null : fullProfile.tob,
+          tob: fullProfile.tobChoice === "not_sure" ? null : fullProfile.tob,
+          tobTime:
+            fullProfile.tobChoice === "not_sure" ? null : fullProfile.tob,
           tobChoice: fullProfile.tobChoice,
           gender: fullProfile.gender,
           pob: fullProfile.pob,
@@ -190,23 +212,29 @@ class AuthService {
 
     if (!user) {
       return {
-        message: 'If the provided email is registered, a password reset link has been dispatched.',
+        message:
+          "If the provided email is registered, a password reset link has been dispatched.",
       };
     }
 
     const rawToken = generateRandomToken();
     const tokenHash = hashString(rawToken);
-    await passwordResetDao.createResetToken(user.id, tokenHash, config.passwordReset.expiresInMinutes);
+    await passwordResetDao.createResetToken(
+      user.id,
+      tokenHash,
+      config.passwordReset.expiresInMinutes,
+    );
 
     emailService.sendPasswordResetEmail(user.email, rawToken).catch((err) => {
-      console.warn('Email dispatch warning:', err.message);
+      console.warn("Email dispatch warning:", err.message);
     });
 
     const responseData = {
-      message: 'If the provided email is registered, a password reset link has been dispatched.',
+      message:
+        "If the provided email is registered, a password reset link has been dispatched.",
     };
 
-    if (config.nodeEnv !== 'production') {
+    if (config.nodeEnv !== "production") {
       responseData.devDebug = {
         rawToken,
         expiresInMinutes: config.passwordReset.expiresInMinutes,
@@ -224,7 +252,7 @@ class AuthService {
     const activeToken = await passwordResetDao.findValidToken(tokenHash);
 
     if (!activeToken) {
-      const err = new Error('Password reset token is invalid or has expired.');
+      const err = new Error("Password reset token is invalid or has expired.");
       err.statusCode = 400;
       throw err;
     }
@@ -235,11 +263,12 @@ class AuthService {
     await passwordResetDao.consumeTokenAndUpdatePassword(
       activeToken.user_id,
       newPasswordHash,
-      activeToken.id
+      activeToken.id,
     );
 
     return {
-      message: 'Password has been reset successfully. You may now log in with your new password.',
+      message:
+        "Password has been reset successfully. You may now log in with your new password.",
     };
   }
 
@@ -247,17 +276,25 @@ class AuthService {
    * Generates Google OAuth consent screen redirect URL.
    */
   getGoogleAuthUrl() {
-    const rootUrl = 'https://accounts.google.com/o/oauth2/v2/auth';
+    if (!config.oauth.google.clientId || !config.oauth.google.clientSecret) {
+      const err = new Error(
+        "Google OAuth credentials are not configured in environment variables.",
+      );
+      err.statusCode = 500;
+      throw err;
+    }
+
+    const rootUrl = "https://accounts.google.com/o/oauth2/v2/auth";
     const options = {
       redirect_uri: config.oauth.google.redirectUri,
       client_id: config.oauth.google.clientId,
-      access_type: 'offline',
-      response_type: 'code',
-      prompt: 'consent',
+      access_type: "offline",
+      response_type: "code",
+      prompt: "consent",
       scope: [
-        'https://www.googleapis.com/auth/userinfo.profile',
-        'https://www.googleapis.com/auth/userinfo.email',
-      ].join(' '),
+        "https://www.googleapis.com/auth/userinfo.profile",
+        "https://www.googleapis.com/auth/userinfo.email",
+      ].join(" "),
     };
 
     const qs = new URLSearchParams(options);
@@ -269,93 +306,227 @@ class AuthService {
    */
   async handleGoogleCallback(code) {
     if (!config.oauth.google.clientId || !config.oauth.google.clientSecret) {
-      const err = new Error('Google OAuth credentials are not configured in environment variables.');
+      const err = new Error(
+        "Google OAuth credentials are not configured in environment variables.",
+      );
       err.statusCode = 500;
       throw err;
     }
 
-    const tokenResponse = await fetch('https://oauth2.googleapis.com/token', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    const tokenResponse = await fetch("https://oauth2.googleapis.com/token", {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
       body: new URLSearchParams({
         code,
         client_id: config.oauth.google.clientId,
         client_secret: config.oauth.google.clientSecret,
         redirect_uri: config.oauth.google.redirectUri,
-        grant_type: 'authorization_code',
+        grant_type: "authorization_code",
       }),
     });
 
     const tokenData = await tokenResponse.json();
     if (!tokenResponse.ok) {
-      const err = new Error(tokenData.error_description || 'Failed to exchange authorization code.');
+      const err = new Error(
+        tokenData.error_description || "Failed to exchange authorization code.",
+      );
       err.statusCode = 400;
       throw err;
     }
 
-    const userResponse = await fetch('https://www.googleapis.com/oauth2/v2/userinfo', {
-      headers: { Authorization: `Bearer ${tokenData.access_token}` },
-    });
+    const userResponse = await fetch(
+      "https://www.googleapis.com/oauth2/v2/userinfo",
+      {
+        headers: { Authorization: `Bearer ${tokenData.access_token}` },
+      },
+    );
 
     const googleUser = await userResponse.json();
-    if (!userResponse.ok) {
-      const err = new Error('Failed to fetch user profile from Google.');
+    if (!userResponse.ok || googleUser.verified_email !== true) {
+      const err = new Error("Failed to fetch user profile from Google.");
       err.statusCode = 400;
       throw err;
     }
 
     return await this._processOAuthUser({
-      provider: 'google',
+      provider: "google",
       providerId: googleUser.id,
       email: googleUser.email,
-      name: googleUser.name || 'Google User',
+      emailVerified: googleUser.verified_email === true,
+      name: googleUser.name || "Google User",
+      profileImage: googleUser.picture || null,
     });
   }
 
-  /**
-   * Handles OAuth verification when receiving verified user info or id_token.
-   */
-  async loginWithOAuthProfile({ provider, providerId, email, name }) {
-    return await this._processOAuthUser({
-      provider: provider || 'google',
-      providerId,
-      email,
-      name,
-    });
+  getAllowedGoogleClientIds() {
+    const raw = [
+      config.oauth.google.clientId,
+      ...(config.oauth.google.allowedClientIds || []),
+    ];
+
+    return [
+      ...new Set(
+        raw
+          .flatMap((value) => String(value || "").split(","))
+          .map((value) => value.trim())
+          .filter(Boolean),
+      ),
+    ];
+  }
+
+  async verifyGoogleIdToken(idToken) {
+    const allowedClientIds = this.getAllowedGoogleClientIds();
+    if (allowedClientIds.length === 0) {
+      const err = new Error(
+        "Google OAuth client ID is not configured in environment variables.",
+      );
+      err.statusCode = 500;
+      throw err;
+    }
+
+    if (typeof idToken !== "string" || !idToken.trim()) {
+      const err = new Error("A Google ID token is required.");
+      err.statusCode = 400;
+      throw err;
+    }
+
+    let payload;
+    try {
+      const ticket = await this.googleOAuthClient.verifyIdToken({
+        idToken: idToken.trim(),
+        audience:
+          allowedClientIds.length === 1
+            ? allowedClientIds[0]
+            : allowedClientIds,
+      });
+      payload = ticket && typeof ticket.getPayload === "function"
+        ? ticket.getPayload()
+        : null;
+    } catch {
+      const err = new Error(
+        "Google ID token is invalid or its email is not verified.",
+      );
+      err.statusCode = 401;
+      throw err;
+    }
+
+    const validIssuers = ["accounts.google.com", "https://accounts.google.com"];
+    const tokenExpiry = Number(payload?.exp);
+
+    if (
+      !payload ||
+      !allowedClientIds.includes(payload.aud) ||
+      !validIssuers.includes(payload.iss) ||
+      !payload.sub ||
+      !payload.email ||
+      !["true", true].includes(payload.email_verified) ||
+      !Number.isFinite(tokenExpiry) ||
+      tokenExpiry <= Math.floor(Date.now() / 1000)
+    ) {
+      const err = new Error(
+        "Google ID token is invalid or its email is not verified.",
+      );
+      err.statusCode = 401;
+      throw err;
+    }
+
+    return {
+      provider: "google",
+      providerId: payload.sub,
+      email: payload.email.toLowerCase().trim(),
+      emailVerified: true,
+      name: payload.name || payload.given_name || "Google User",
+      profileImage: payload.picture || null,
+    };
+  }
+
+  async loginWithGoogleIdToken(idToken) {
+    const profile = await this.verifyGoogleIdToken(idToken);
+    return await this._processOAuthUser(profile);
   }
 
   /**
    * Internal helper to find or create an OAuth user and issue tokens.
    */
-  async _processOAuthUser({ provider, providerId, email, name }) {
+  async _processOAuthUser({
+    provider,
+    providerId,
+    email,
+    name,
+    profileImage = null,
+    emailVerified = true,
+  }) {
+    if (!emailVerified) {
+      const err = new Error(
+        "Google ID token is invalid or its email is not verified.",
+      );
+      err.statusCode = 401;
+      throw err;
+    }
+
     let user = await userDao.findByProvider(provider, providerId);
 
     if (!user) {
       const existingByEmail = await userDao.findByEmail(email);
       if (existingByEmail) {
-        await userDao.linkOAuthProvider(existingByEmail.id, provider, providerId);
+        const hasDifferentProviderId =
+          Boolean(existingByEmail.providerId) &&
+          existingByEmail.providerId !== providerId;
+        const hasDifferentProvider =
+          Boolean(existingByEmail.authProvider) &&
+          existingByEmail.authProvider !== "local" &&
+          existingByEmail.authProvider !== provider;
+
+        if (hasDifferentProviderId || hasDifferentProvider) {
+          const err = new Error(
+            "An account with this email is already linked to another login provider.",
+          );
+          err.statusCode = 409;
+          throw err;
+        }
+
+        const linked = await userDao.linkOAuthProvider(
+          existingByEmail.id,
+          provider,
+          providerId,
+          profileImage,
+        );
+        if (!linked) {
+          const err = new Error(
+            "Could not safely link Google account to existing user.",
+          );
+          err.statusCode = 409;
+          throw err;
+        }
         user = existingByEmail;
       } else {
         const newUserId = await userDao.createUserWithProfile(
           {
-            fullName: name || 'OAuth User',
+            fullName: name || "OAuth User",
             email,
             mobileNumber: null,
             passwordHash: null,
+            avatarUrl: profileImage || undefined,
             termsAccepted: true,
             authProvider: provider,
             providerId,
           },
           {
-            tobChoice: 'exact',
-            tob: '12:00:00',
-          }
+            tobChoice: "exact",
+            tob: "12:00:00",
+          },
         );
         user = await userDao.findById(newUserId);
       }
     }
 
     const fullProfile = await userDao.findUserWithProfileById(user.id);
+    if (!fullProfile) {
+      const err = new Error("Authenticated user profile could not be loaded.");
+      err.statusCode = 500;
+      throw err;
+    }
+
     const tokens = signTokens({
       userId: user.id,
       publicId: user.publicId,
@@ -366,15 +537,19 @@ class AuthService {
       user: {
         id: fullProfile.publicId,
         fullName: fullProfile.fullName,
+        name: fullProfile.fullName,
         email: fullProfile.email,
-        gender: fullProfile.gender,
+        profileImage: fullProfile.avatar,
         avatar: fullProfile.avatar,
+        gender: fullProfile.gender,
         activeProfileId: fullProfile.activeProfileId,
         authProvider: fullProfile.authProvider || provider,
+        provider: fullProfile.authProvider || provider,
         termsAccepted: Boolean(fullProfile.termsAccepted),
       },
       tokens,
       token: tokens.accessToken,
+      accessToken: tokens.accessToken,
     };
   }
 
@@ -384,7 +559,7 @@ class AuthService {
   async getMe(userId) {
     const user = await userDao.findUserWithProfileById(userId);
     if (!user) {
-      const err = new Error('User not found.');
+      const err = new Error("User not found.");
       err.statusCode = 404;
       throw err;
     }
@@ -399,9 +574,11 @@ class AuthService {
         gender: user.gender,
         avatar: user.avatar,
         mobileNumber: user.mobileNumber,
-        authProvider: user.authProvider || 'local',
+        authProvider: user.authProvider || "local",
         termsAccepted: Boolean(user.termsAccepted),
-        activeProfileId: user.activeProfileId || (activeProfile ? activeProfile.publicId : null),
+        activeProfileId:
+          user.activeProfileId ||
+          (activeProfile ? activeProfile.publicId : null),
         createdAt: user.createdAt,
       },
       activeProfile: activeProfile
@@ -411,7 +588,8 @@ class AuthService {
             relationship: activeProfile.relationship,
             gender: activeProfile.gender,
             dob: activeProfile.dob,
-            tob: activeProfile.tobChoice === 'not_sure' ? null : activeProfile.tob,
+            tob:
+              activeProfile.tobChoice === "not_sure" ? null : activeProfile.tob,
             tobChoice: activeProfile.tobChoice,
             pob: activeProfile.pob,
             latitude: Number(activeProfile.latitude),

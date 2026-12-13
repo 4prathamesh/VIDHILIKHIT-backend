@@ -1,12 +1,12 @@
 // Assumption: AuthController handles register, login, forgot-password, reset-password, and OAuth endpoints per spec.
-const authService = require('../services/auth.service');
-const { success } = require('../utils/response');
+const authService = require("../services/auth.service");
+const { success } = require("../utils/response");
 
 class AuthController {
   async register(req, res, next) {
     try {
       const result = await authService.register(req.body);
-      return success(res, result, 'User registered successfully', 201);
+      return success(res, result, "User registered successfully", 201);
     } catch (err) {
       next(err);
     }
@@ -16,7 +16,7 @@ class AuthController {
     try {
       const { email, password } = req.body;
       const result = await authService.login(email, password);
-      return success(res, result, 'Login successful', 200);
+      return success(res, result, "Login successful", 200);
     } catch (err) {
       next(err);
     }
@@ -45,8 +45,11 @@ class AuthController {
   async googleAuth(req, res, next) {
     try {
       const authUrl = authService.getGoogleAuthUrl();
-      if (req.headers.accept && req.headers.accept.includes('application/json')) {
-        return success(res, { authUrl }, 'Google OAuth authorization URL', 200);
+      if (
+        req.headers.accept &&
+        req.headers.accept.includes("application/json")
+      ) {
+        return success(res, { authUrl }, "Google OAuth authorization URL", 200);
       }
       return res.redirect(authUrl);
     } catch (err) {
@@ -58,11 +61,13 @@ class AuthController {
     try {
       const { code } = req.query;
       if (!code) {
-        return res.status(400).json({ success: false, message: 'Missing authorization code.' });
+        return res
+          .status(400)
+          .json({ success: false, message: "Missing authorization code." });
       }
 
       const result = await authService.handleGoogleCallback(code);
-      return success(res, result, 'Google authentication successful.', 200);
+      return success(res, result, "Google authentication successful.", 200);
     } catch (err) {
       next(err);
     }
@@ -70,22 +75,22 @@ class AuthController {
 
   async googleTokenAuth(req, res, next) {
     try {
-      const { email, name, providerId } = req.body;
-      if (!email || !providerId) {
+      const idToken =
+        req.body && typeof req.body.idToken === "string"
+          ? req.body.idToken.trim()
+          : "";
+
+      if (!idToken) {
         return res.status(400).json({
           success: false,
-          message: 'Both email and providerId are required.',
+          message: "A Google ID token is required.",
+          timestamp: new Date().toISOString(),
         });
       }
 
-      const result = await authService.loginWithOAuthProfile({
-        provider: 'google',
-        providerId,
-        email,
-        name,
-      });
+      const result = await authService.loginWithGoogleIdToken(idToken);
 
-      return success(res, result, 'Google OAuth login successful.', 200);
+      return success(res, result, "Google login successful", 200);
     } catch (err) {
       next(err);
     }
@@ -95,7 +100,7 @@ class AuthController {
     try {
       const userId = req.user.userId || req.user.id;
       const result = await authService.getMe(userId);
-      return success(res, result, 'User profile retrieved successfully', 200);
+      return success(res, result, "User profile retrieved successfully", 200);
     } catch (err) {
       next(err);
     }

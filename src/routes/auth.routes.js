@@ -2,6 +2,7 @@ const express = require('express');
 const authController = require('../controllers/auth.controller');
 const validate = require('../middlewares/validate.middleware');
 const authenticate = require('../middlewares/auth.middleware');
+const { googleLoginRateLimiter } = require('../middlewares/rateLimit.middleware');
 const {
   registerSchema,
   loginSchema,
@@ -58,7 +59,7 @@ router.get('/oauth/google/callback', authController.googleCallback);
  * @desc    OAuth 2.0 token/profile login for SPA, mobile, and API testing
  * @access  Public
  */
-router.post('/oauth/google/token', authController.googleTokenAuth);
+router.post('/oauth/google/token', googleLoginRateLimiter, authController.googleTokenAuth);
 
 /**
  * @route   GET /api/v1/auth/me

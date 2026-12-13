@@ -11,6 +11,7 @@ const numerologyRoutes = require('./numerology.routes');
 const i18nRoutes = require('./i18n.routes');
 const locationRoutes = require('./location.routes');
 const userRoutes = require('./user.routes');
+const contactRoutes = require('./contact.routes');
 const authenticate = require('../middlewares/auth.middleware');
 const authController = require('../controllers/auth.controller');
 
@@ -51,6 +52,7 @@ if (process.env.ENABLE_AI_BOT === 'true') {
   });
 }
 router.use('/locations', locationRoutes);
+router.use('/contact', contactRoutes);
 
 // Compatibility route
 router.use('/users', userRoutes);
