@@ -14,8 +14,9 @@ class AuthController {
 
   async login(req, res, next) {
     try {
-      const { email, password } = req.body;
-      const result = await authService.login(email, password);
+      const { email, mobileNumber, mobile, phone, identifier, password } = req.body;
+      const loginIdentifier = email || mobileNumber || mobile || phone || identifier;
+      const result = await authService.login(loginIdentifier, password);
       return success(res, result, "Login successful", 200);
     } catch (err) {
       next(err);

@@ -725,7 +725,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"fullName\": \"Aarav Mehta\",\n  \"email\": \"aarav_{{$timestamp}}@example.com\",\n  \"password\": \"Password@123\",\n  \"gender\": \"male\",\n  \"dob\": \"1995-03-15\",\n  \"tob\": \"10:30\",\n  \"tobChoice\": \"exact\",\n  \"pob\": \"Mumbai, Maharashtra, India\",\n  \"latitude\": 19.076,\n  \"longitude\": 72.8777,\n  \"timeZone\": \"Asia/Kolkata\",\n  \"termsAccepted\": true\n}"
+              "raw": "{\n  \"fullName\": \"Aarav Mehta\",\n  \"email\": \"aarav_{{$timestamp}}@example.com\",\n  \"password\": \"Password@123\",\n  \"gender\": \"male\",\n  \"dob\": \"1995-03-15\",\n  \"tob\": \"10:30\",\n  \"tobChoice\": \"exact\",\n  \"pob\": \"Mumbai, Maharashtra, India\",\n  \"latitude\": 19.076,\n  \"longitude\": 72.8777,\n  \"timeZone\": \"Asia/Kolkata\",\n  \"termsAccepted\": true,\n  \"mobileNumber\": \"9876543210\"\n}"
             },
             "url": {
               "raw": "{{baseUrl}}/auth/register",
@@ -790,6 +790,54 @@
               ]
             },
             "description": "Authenticates user and returns JWT accessToken and refreshToken. The test script automatically stores the token in the environment."
+          }
+        },
+        {
+          "name": "1.2b Login User with Mobile Number",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status code is 200\", function () { pm.response.to.have.status(200); });",
+                  "var res = JSON.parse(pm.variables.get(\"_decryptedResponse\") || pm.response.text());",
+                  "if (res.data && res.data.tokens && res.data.tokens.accessToken) {",
+                  "    pm.environment.set(\"token\", res.data.tokens.accessToken);",
+                  "}",
+                  "if (res.data && res.data.user && res.data.user.activeProfileId) {",
+                  "    pm.environment.set(\"profileId\", res.data.user.activeProfileId);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"mobileNumber\": \"9876543210\",\n  \"password\": \"Password@123\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "login"
+              ]
+            },
+            "description": "Logs in using mobileNumber (also accepts mobile, phone, or identifier) and password, storing the returned JWT token and activeProfileId."
           }
         },
         {

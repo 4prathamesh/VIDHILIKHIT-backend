@@ -48,13 +48,19 @@ const registerSchema = Joi.object({
 }).options({ stripUnknown: true, allowUnknown: true });
 
 const loginSchema = Joi.object({
-  email: Joi.string().trim().email().required().messages({
-    'string.empty': 'Email is required.',
+  email: Joi.string().trim().email().optional().messages({
+    'string.empty': 'Email cannot be empty.',
     'string.email': 'Please provide a valid email address.',
   }),
+  mobileNumber: Joi.string().trim().min(7).max(25).optional(),
+  mobile: Joi.string().trim().min(7).max(25).optional(),
+  phone: Joi.string().trim().min(7).max(25).optional(),
+  identifier: Joi.string().trim().min(3).max(120).optional(),
   password: Joi.string().required().messages({
     'string.empty': 'Password is required.',
   }),
+}).or('email', 'mobileNumber', 'mobile', 'phone', 'identifier').messages({
+  'object.missing': 'Email or mobileNumber is required.',
 });
 
 const forgotPasswordSchema = Joi.object({

@@ -29,6 +29,29 @@ class UserDao {
   }
 
   /**
+   * Finds a user by mobile number (supports exact match or normalized digits).
+   */
+  async findByMobileNumber(mobileNumber) {
+    const raw = String(mobileNumber || '').trim();
+    const digitsOnly = raw.replace(/[\s\-()+]/g, '');
+    const last10 = digitsOnly.length > 10 ? digitsOnly.slice(-10) : digitsOnly;
+    const rows = await query(
+      `SELECT id, public_id AS publicId, full_name AS fullName, email, mobile_number AS mobileNumber,
+              password_hash, gender, avatar_url AS avatarUrl, active_profile_id AS activeProfileId,
+              terms_accepted AS termsAccepted, terms_accepted_at AS termsAcceptedAt, 
+              auth_provider AS authProvider, provider_id AS providerId, 
+              created_at AS createdAt, updated_at AS updatedAt 
+       FROM users 
+       WHERE mobile_number = ?
+          OR REPLACE(REPLACE(REPLACE(REPLACE(mobile_number, ' ', ''), '-', ''), '+', ''), '(', '') = ?
+          OR RIGHT(REPLACE(REPLACE(REPLACE(REPLACE(mobile_number, ' ', ''), '-', ''), '+', ''), '(', ''), 10) = ?
+       LIMIT 1`,
+      [raw, digitsOnly, last10]
+    );
+    return rows[0] || null;
+  }
+
+  /**
    * Finds a user by numeric primary key ID.
    */
   async findById(id) {

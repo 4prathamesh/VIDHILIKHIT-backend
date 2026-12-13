@@ -146,10 +146,27 @@ class AuthService {
   }
 
   /**
-   * Logs in a user with email and password, returning tokens.
+   * Logs in a user with email or mobile number and password, returning tokens.
    */
-  async login(email, password) {
-    const user = await userDao.findByEmail(email);
+  async login(identifierOrPayload, passwordArg) {
+    let identifier = identifierOrPayload;
+    let password = passwordArg;
+    if (identifierOrPayload && typeof identifierOrPayload === "object") {
+      identifier =
+        identifierOrPayload.email ||
+        identifierOrPayload.mobileNumber ||
+        identifierOrPayload.mobile ||
+        identifierOrPayload.phone ||
+        identifierOrPayload.identifier;
+      password = identifierOrPayload.password;
+    }
+
+    const cleanIdentifier = String(identifier || "").trim();
+    const isEmail = cleanIdentifier.includes("@");
+    const user = isEmail
+      ? await userDao.findByEmail(cleanIdentifier)
+      : await userDao.findByMobileNumber(cleanIdentifier);
+
     if (!user) {
       const err = new Error("Invalid email or password.");
       err.statusCode = 401;
