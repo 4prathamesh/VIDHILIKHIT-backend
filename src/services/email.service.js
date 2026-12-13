@@ -90,7 +90,7 @@ class EmailService {
     try {
       const transporter = await this.getTransporter();
       const info = await transporter.sendMail({
-        from: '"Vidhilikhit Support" <no-reply@vidhilikhit.com>',
+        from: config.smtp.from,
         to: toEmail,
         subject: 'Password Reset Request - Vidhilikhit',
         html: `

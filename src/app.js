@@ -11,6 +11,7 @@ const { getPublicKeyPem } = require("./utils/apiEncryption");
 const { error } = require("./utils/response");
 
 const app = express();
+app.set("trust proxy", 1);
 
 // Security and utility middlewares
 app.use(helmet());

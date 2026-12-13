@@ -11,7 +11,7 @@
       "script": {
         "type": "text/javascript",
         "exec": [
-          "var resolvedUrl = pm.request.url.toString();",
+          "var resolvedUrl = pm.variables.replaceIn(pm.request.url.toString());",
           "var resolvedPath = \"/\" + pm.request.url.path.map(function (p) { return pm.variables.replaceIn(p); }).join(\"/\");",
           "var isV1Api = resolvedUrl.indexOf(\"/api/v1/\") !== -1 || resolvedPath.indexOf(\"/api/v1/\") === 0;",
           "var isPublicKeyBootstrap = resolvedPath.indexOf(\"/encryption/public-key\") !== -1;",
@@ -2339,46 +2339,6 @@
             },
             "description": "Computes numerological compatibility across the 3 Pillars of Harmony (Emotional, Intellectual, Long-Term Vision) for Screen 10."
           }
-        },
-        {
-          "name": "11.9 Download 10-Page Numerology PDF Report",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"Status is 200\", function () { pm.response.to.have.status(200); });",
-                  "pm.test(\"Content-Type is application/pdf\", function () { pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/pdf\"); });"
-                ]
-              }
-            }
-          ],
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"fullName\": \"Arjun Sharma\",\n  \"dob\": \"1999-07-29\",\n  \"targetDate\": \"2026-11-29\"\n}"
-            },
-            "url": {
-              "raw": "{{baseUrl}}/numerology/report/download",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "numerology",
-                "report",
-                "download"
-              ]
-            },
-            "description": "Generates and downloads the dedicated 10-page Chaldean Numerology PDF report (encrypted request body, binary PDF response)."
-          }
         }
       ]
     },
@@ -2785,44 +2745,26 @@
       ]
     },
     {
-<<<<<<< Updated upstream
       "name": "Flow 13: Complete Chaldean Numerology Report (22 Sections & 1-52 KB)",
       "item": [
         {
           "name": "13.1 Generate Complete 22-Section Numerology Report",
-=======
-      "name": "Flow 13: Contact Us & Support",
-      "item": [
-        {
-          "name": "13.1 Submit Contact Us Inquiry",
->>>>>>> Stashed changes
           "event": [
             {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
                 "exec": [
-<<<<<<< Updated upstream
                   "pm.test(\"Status code is 201\", function () { pm.response.to.have.status(201); });",
-                  "var res = pm.response.json();",
+                  "var res = JSON.parse(pm.variables.get(\"_decryptedResponse\") || pm.response.text());",
                   "if (res.data && res.data.reportId) {",
                   "    pm.environment.set(\"numerologyReportId\", res.data.reportId);",
                   "}"
-=======
-                  "pm.test(\"Status is 201\", function () { pm.response.to.have.status(201); });",
-                  "var res = JSON.parse(pm.variables.get(\"_decryptedResponse\") || pm.response.text());",
-                  "pm.test(\"Inquiry recorded with inquiryId\", function () {",
-                  "    pm.expect(res.success).to.eql(true);",
-                  "    pm.expect(res.data.inquiryId).to.be.a(\"string\");",
-                  "    pm.expect(res.data.status).to.eql(\"received\");",
-                  "});"
->>>>>>> Stashed changes
                 ]
               }
             }
           ],
           "request": {
-<<<<<<< Updated upstream
             "method": "POST",
             "header": [
               {
@@ -3063,7 +3005,7 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test(\"Status code is 201\", function () { pm.response.to.have.status(201); });",
-                  "var res = pm.response.json();",
+                  "var res = JSON.parse(pm.variables.get(\"_decryptedResponse\") || pm.response.text());",
                   "if (res.data && res.data.reportId) {",
                   "    pm.environment.set(\"matchmakingReportId\", res.data.reportId);",
                   "}"
@@ -3072,11 +3014,6 @@
             }
           ],
           "request": {
-=======
-            "auth": {
-              "type": "noauth"
-            },
->>>>>>> Stashed changes
             "method": "POST",
             "header": [
               {
@@ -3086,7 +3023,6 @@
             ],
             "body": {
               "mode": "raw",
-<<<<<<< Updated upstream
               "raw": "{\n  \"matchId\": \"match_83921\",\n  \"profileId\": \"prof_01\",\n  \"language\": \"mr\",\n  \"chartStyle\": \"north_indian\",\n  \"ayanamsa\": \"LAHIRI\",\n  \"nodeCalculationMode\": \"MEAN\",\n  \"includePdf\": true,\n  \"includeSections\": \"all\",\n  \"personA\": {\n    \"role\": \"groom\",\n    \"fullName\": \"Aarav Rajesh Kulkarni\",\n    \"gender\": \"male\",\n    \"dob\": \"1995-03-15\",\n    \"tob\": \"10:30\",\n    \"tobChoice\": \"exact\",\n    \"pob\": \"Pune, Maharashtra, India\",\n    \"latitude\": 18.5204,\n    \"longitude\": 73.8567,\n    \"timeZone\": \"Asia/Kolkata\"\n  },\n  \"personB\": {\n    \"role\": \"bride\",\n    \"fullName\": \"Ananya Vivek Deshmukh\",\n    \"gender\": \"female\",\n    \"dob\": \"1997-08-22\",\n    \"tob\": \"14:15\",\n    \"tobChoice\": \"approximate\",\n    \"pob\": \"Mumbai, Maharashtra, India\",\n    \"latitude\": 19.076,\n    \"longitude\": 72.8777,\n    \"timeZone\": \"Asia/Kolkata\"\n  }\n}"
             },
             "url": {
@@ -3183,17 +3119,10 @@
             "header": [],
             "url": {
               "raw": "{{baseUrl}}/matchmaking/report/{{matchmakingReportId}}/life-compatibility?lang=mr",
-=======
-              "raw": "{\n  \"fullName\": \"Aarav Mehta\",\n  \"email\": \"aarav@example.com\",\n  \"subject\": \"Report inquiry, payment support, or general question\",\n  \"message\": \"Hello Vidhilikhit team, I need assistance with my personalized Kundali PDF report.\"\n}"
-            },
-            "url": {
-              "raw": "{{baseUrl}}/contact",
->>>>>>> Stashed changes
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
-<<<<<<< Updated upstream
                 "matchmaking",
                 "report",
                 "{{matchmakingReportId}}",
@@ -3310,12 +3239,57 @@
                 }
               ]
             }
-=======
+          }
+        }
+      ]
+    },
+    {
+      "name": "Flow 15: Contact Us & Support",
+      "item": [
+        {
+          "name": "15.1 Submit Contact Us Inquiry",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 201\", function () { pm.response.to.have.status(201); });",
+                  "var res = JSON.parse(pm.variables.get(\"_decryptedResponse\") || pm.response.text());",
+                  "pm.test(\"Inquiry recorded with inquiryId\", function () {",
+                  "    pm.expect(res.success).to.eql(true);",
+                  "    pm.expect(res.data.inquiryId).to.be.a(\"string\");",
+                  "    pm.expect(res.data.status).to.eql(\"received\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fullName\": \"Aarav Mehta\",\n  \"email\": \"aarav@example.com\",\n  \"subject\": \"Report inquiry, payment support, or general question\",\n  \"message\": \"Hello Vidhilikhit team, I need assistance with my personalized Kundali PDF report.\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/contact",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
                 "contact"
               ]
             },
             "description": "Submits a Contact Us inquiry (Full Name, Email Address, Subject, Message), stores it in MySQL contact_inquiries, and dispatches an email to official@vidhilikhit.net."
->>>>>>> Stashed changes
           }
         }
       ]
