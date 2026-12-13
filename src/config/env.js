@@ -23,10 +23,31 @@ module.exports = {
   },
   oauth: {
     google: {
-      clientId: process.env.GOOGLE_CLIENT_ID || '',
+      clientId: process.env.GOOGLE_WEB_CLIENT_ID || process.env.GOOGLE_CLIENT_ID || '',
+      get webClientId() {
+        return this.clientId;
+      },
+      androidClientId: process.env.GOOGLE_ANDROID_CLIENT_ID || '',
+      iosClientId: process.env.GOOGLE_IOS_CLIENT_ID || '',
+      allowedClientIds: (process.env.GOOGLE_ALLOWED_CLIENT_IDS || '')
+        .split(',')
+        .map((id) => id.trim())
+        .filter(Boolean),
       clientSecret: process.env.GOOGLE_CLIENT_SECRET || '',
       redirectUri: process.env.GOOGLE_REDIRECT_URI || 'http://localhost:5000/api/v1/auth/oauth/google/callback',
     },
+  },
+  apiEncryption: {
+    privateKey: process.env.API_ENCRYPTION_PRIVATE_KEY || '',
+  },
+  smtp: {
+    host: process.env.SMTP_HOST || '',
+    port: parseInt(process.env.SMTP_PORT, 10) || 587,
+    secure: process.env.SMTP_SECURE === 'true',
+    user: process.env.SMTP_USER || '',
+    pass: process.env.SMTP_PASS || '',
+    from: process.env.SMTP_FROM || '"Vidhilikhit Support" <official@vidhilikhit.net>',
+    contactReceiverEmail: process.env.CONTACT_RECEIVER_EMAIL || 'official@vidhilikhit.net',
   },
 };
 

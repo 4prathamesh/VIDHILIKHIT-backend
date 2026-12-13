@@ -1,14 +1,37 @@
-// Assumption: Generates complete Postman Collection v2.1 for all 9 flows specified in Vidhilikhit Vedic Astrology API specification.
+// Assumption: Generates complete Postman Collection v2.1 for all flows specified in Vidhilikhit Vedic Astrology API specification, including hybrid AES-256-GCM encryption and Google OAuth checks.
 const fs = require('fs');
 const path = require('path');
+const {
+  getPreRequestScriptLines,
+  getCollectionTestScriptLines,
+} = require('./postmanCrypto');
+
+const DECRYPTED_JSON_HELPER = 'var res = JSON.parse(pm.variables.get("_decryptedResponse") || pm.response.text());';
 
 const collection = {
   info: {
     _postman_id: 'vidhilikhit-vedic-v2-collection',
-    name: 'Vidhilikhit Vedic Astrology API (v1)',
-    description: 'Complete Postman Collection v2.1 for Vidhilikhit Vedic Astrology Backend API covering all 9 flows under /api/v1.',
+    name: 'Vidhilikhit Vedic Astrology API (v1 + Google OAuth + AES-256)',
+    description:
+      'Complete Postman Collection v2.1 for Vidhilikhit Backend covering Health, Encryption Bootstrap, Email/Password Auth, Google OAuth, Profiles, Dashboard, Kundali, Matchmaking, Guidance, Reports, Bot, Locations, Numerology (including PDF), and 12-language i18n. Collection-level scripts automatically encrypt all /api/v1 requests (RSA-OAEP-256 + AES-256-GCM) and decrypt responses (viewable in Console and the Visualize tab).',
     schema: 'https://schema.getpostman.com/json/collection/v2.1.0/collection.json',
   },
+  event: [
+    {
+      listen: 'prerequest',
+      script: {
+        type: 'text/javascript',
+        exec: getPreRequestScriptLines(),
+      },
+    },
+    {
+      listen: 'test',
+      script: {
+        type: 'text/javascript',
+        exec: getCollectionTestScriptLines(),
+      },
+    },
+  ],
   auth: {
     type: 'bearer',
     bearer: [
@@ -21,6 +44,100 @@ const collection = {
   },
   item: [
     {
+      name: 'Flow 0: Server Health & API Encryption Bootstrap',
+      item: [
+        {
+          name: '0.1 Root Welcome',
+          event: [
+            {
+              listen: 'test',
+              script: {
+                type: 'text/javascript',
+                exec: [
+                  'pm.test("Status is 200", function () { pm.response.to.have.status(200); });',
+                  'pm.test("Returns welcome message", function () { pm.expect(pm.response.json().message).to.be.a("string"); });',
+                ],
+              },
+            },
+          ],
+          request: {
+            auth: { type: 'noauth' },
+            method: 'GET',
+            header: [],
+            url: {
+              raw: '{{hostUrl}}/',
+              host: ['{{hostUrl}}'],
+              path: [''],
+            },
+            description: 'Checks root server welcome endpoint (unencrypted).',
+          },
+        },
+        {
+          name: '0.2 API Health Check',
+          event: [
+            {
+              listen: 'test',
+              script: {
+                type: 'text/javascript',
+                exec: [
+                  'pm.test("Status is 200", function () { pm.response.to.have.status(200); });',
+                  DECRYPTED_JSON_HELPER,
+                  'pm.test("API is healthy", function () { pm.expect(res.success).to.eql(true); });',
+                ],
+              },
+            },
+          ],
+          request: {
+            auth: { type: 'noauth' },
+            method: 'GET',
+            header: [],
+            url: {
+              raw: '{{baseUrl}}/health',
+              host: ['{{baseUrl}}'],
+              path: ['health'],
+            },
+            description: 'Checks /api/v1/health (encrypted envelope).',
+          },
+        },
+        {
+          name: '0.3 Get Encryption Public Key (RSA-OAEP-256)',
+          event: [
+            {
+              listen: 'test',
+              script: {
+                type: 'text/javascript',
+                exec: [
+                  'pm.test("Status is 200", function () { pm.response.to.have.status(200); });',
+                  'var res = pm.response.json();',
+                  'pm.test("Returns AES-256-GCM + RSA-OAEP-256 public key", function () {',
+                  '    pm.expect(res.success).to.eql(true);',
+                  '    pm.expect(res.data.algorithm).to.eql("AES-256-GCM");',
+                  '    pm.expect(res.data.keyWrapping).to.eql("RSA-OAEP-256");',
+                  '    pm.expect(res.data.publicKey).to.include("BEGIN PUBLIC KEY");',
+                  '});',
+                  'if (res.data && res.data.publicKey) {',
+                  '    pm.collectionVariables.set("_apiPublicKeyPem", res.data.publicKey);',
+                  '    pm.collectionVariables.set("_apiPublicKeyUrl", pm.variables.replaceIn("{{baseUrl}}").replace(/\\/$/, "") + "/encryption/public-key");',
+                  '}',
+                ],
+              },
+            },
+          ],
+          request: {
+            auth: { type: 'noauth' },
+            method: 'GET',
+            header: [],
+            url: {
+              raw: '{{baseUrl}}/encryption/public-key',
+              host: ['{{baseUrl}}'],
+              path: ['encryption', 'public-key'],
+            },
+            description: 'Bootstrap endpoint returning the SPKI RSA public key used to wrap per-request AES-256-GCM keys.',
+          },
+        },
+      ],
+    },
+    {
       name: 'Flow 1: Authentication & User Setup',
       item: [
         {
@@ -31,11 +148,16 @@ const collection = {
               script: {
                 type: 'text/javascript',
                 exec: [
+                  'pm.test("Status is 201 or 200", function () { pm.expect([200, 201]).to.include(pm.response.code); });',
                   'if (pm.response.code === 201 || pm.response.code === 200) {',
-                  '    var res = pm.response.json();',
+                  '    ' + DECRYPTED_JSON_HELPER,
+                  '    pm.test("Registration succeeded", function () { pm.expect(res.success).to.eql(true); });',
                   '    if (res.data && res.data.tokens && res.data.tokens.accessToken) {',
                   '        pm.environment.set("token", res.data.tokens.accessToken);',
                   '        console.log("Token stored successfully:", res.data.tokens.accessToken);',
+                  '    }',
+                  '    if (res.data && res.data.user && res.data.user.email) {',
+                  '        pm.environment.set("userEmail", res.data.user.email);',
                   '    }',
                   '    if (res.data && res.data.user && res.data.user.activeProfileId) {',
                   '        pm.environment.set("profileId", res.data.user.activeProfileId);',
@@ -75,7 +197,7 @@ const collection = {
               host: ['{{baseUrl}}'],
               path: ['auth', 'register'],
             },
-            description: 'Registers a new user with terms accepted, creates active profile, and auto-saves token/profileId in Postman environment.',
+            description: 'Registers a new user with terms accepted, creates active profile, and auto-saves token, userEmail, and profileId in Postman environment.',
           },
         },
         {
@@ -86,8 +208,10 @@ const collection = {
               script: {
                 type: 'text/javascript',
                 exec: [
+                  'pm.test("Status is 200", function () { pm.response.to.have.status(200); });',
                   'if (pm.response.code === 200) {',
-                  '    var res = pm.response.json();',
+                  '    ' + DECRYPTED_JSON_HELPER,
+                  '    pm.test("Login succeeded", function () { pm.expect(res.success).to.eql(true); });',
                   '    if (res.data && res.data.tokens && res.data.tokens.accessToken) {',
                   '        pm.environment.set("token", res.data.tokens.accessToken);',
                   '        console.log("Token stored successfully:", res.data.tokens.accessToken);',
@@ -108,7 +232,7 @@ const collection = {
               mode: 'raw',
               raw: JSON.stringify(
                 {
-                  email: 'aarav.mehta@example.com',
+                  email: '{{userEmail}}',
                   password: 'Password@123',
                 },
                 null,
@@ -125,6 +249,24 @@ const collection = {
         },
         {
           name: '1.3 Forgot Password',
+          event: [
+            {
+              listen: 'test',
+              script: {
+                type: 'text/javascript',
+                exec: [
+                  'pm.test("Status is 200", function () { pm.response.to.have.status(200); });',
+                  'if (pm.response.code === 200) {',
+                  '    ' + DECRYPTED_JSON_HELPER,
+                  '    if (res.data && res.data.devDebug && res.data.devDebug.rawToken) {',
+                  '        pm.environment.set("resetToken", res.data.devDebug.rawToken);',
+                  '        console.log("Reset token stored from devDebug:", res.data.devDebug.rawToken);',
+                  '    }',
+                  '}',
+                ],
+              },
+            },
+          ],
           request: {
             auth: { type: 'noauth' },
             method: 'POST',
@@ -133,7 +275,7 @@ const collection = {
               mode: 'raw',
               raw: JSON.stringify(
                 {
-                  email: 'aarav.mehta@example.com',
+                  email: '{{userEmail}}',
                 },
                 null,
                 2
@@ -144,11 +286,22 @@ const collection = {
               host: ['{{baseUrl}}'],
               path: ['auth', 'forgot-password'],
             },
-            description: 'Initiates password reset email flow.',
+            description: 'Initiates password reset email flow and auto-stores devDebug.rawToken into resetToken in development mode.',
           },
         },
         {
           name: '1.4 Reset Password',
+          event: [
+            {
+              listen: 'test',
+              script: {
+                type: 'text/javascript',
+                exec: [
+                  'pm.test("Status is 200", function () { pm.response.to.have.status(200); });',
+                ],
+              },
+            },
+          ],
           request: {
             auth: { type: 'noauth' },
             method: 'POST',
@@ -158,7 +311,7 @@ const collection = {
               raw: JSON.stringify(
                 {
                   token: '{{resetToken}}',
-                  password: 'NewSecurePassword@123',
+                  newPassword: 'NewSecurePassword@123',
                 },
                 null,
                 2
@@ -174,6 +327,19 @@ const collection = {
         },
         {
           name: '1.5 Get Current User (Me)',
+          event: [
+            {
+              listen: 'test',
+              script: {
+                type: 'text/javascript',
+                exec: [
+                  'pm.test("Status is 200", function () { pm.response.to.have.status(200); });',
+                  DECRYPTED_JSON_HELPER,
+                  'pm.test("Returns authenticated user", function () { pm.expect(res.success).to.eql(true); pm.expect(res.data.user).to.be.an("object"); });',
+                ],
+              },
+            },
+          ],
           request: {
             method: 'GET',
             header: [],
@@ -183,6 +349,207 @@ const collection = {
               path: ['auth', 'me'],
             },
             description: 'Fetches authenticated user information and active profile ID.',
+          },
+        },
+        {
+          name: '1.6 Google OAuth Login (React Native - Plain JSON)',
+          event: [
+            {
+              listen: 'test',
+              script: {
+                type: 'text/javascript',
+                exec: [
+                  'var res = pm.response.json();',
+                  'pm.test("Returns valid JSON response", function () { pm.expect(res).to.be.an("object"); });',
+                  'if (pm.response.code === 200 && res.data && res.data.accessToken) {',
+                  '    pm.environment.set("token", res.data.accessToken);',
+                  '    if (res.data.user && res.data.user.activeProfileId) {',
+                  '        pm.environment.set("profileId", res.data.user.activeProfileId);',
+                  '    }',
+                  '    pm.test("Google login succeeded", function () { pm.expect(res.success).to.eql(true); pm.expect(res.data.user.provider).to.eql("google"); });',
+                  '} else {',
+                  '    pm.test("Rejects missing/invalid googleIdToken safely (400 or 401)", function () { pm.expect([400, 401]).to.include(pm.response.code); });',
+                  '}',
+                ],
+              },
+            },
+          ],
+          request: {
+            auth: { type: 'noauth' },
+            method: 'POST',
+            header: [{ key: 'Content-Type', value: 'application/json' }],
+            body: {
+              mode: 'raw',
+              raw: JSON.stringify(
+                {
+                  idToken: '{{googleIdToken}}',
+                },
+                null,
+                2
+              ),
+            },
+            url: {
+              raw: '{{hostUrl}}/api/auth/google',
+              host: ['{{hostUrl}}'],
+              path: ['api', 'auth', 'google'],
+            },
+            description: 'React Native Google Sign-In endpoint. Paste a real Google ID token into the googleIdToken environment variable to test 200 login; without a real token it verifies 400/401 rejection.',
+          },
+        },
+        {
+          name: '1.7 Google OAuth Login (Encrypted /api/v1)',
+          event: [
+            {
+              listen: 'test',
+              script: {
+                type: 'text/javascript',
+                exec: [
+                  DECRYPTED_JSON_HELPER,
+                  'if (pm.response.code === 200 && res.data && res.data.accessToken) {',
+                  '    pm.environment.set("token", res.data.accessToken);',
+                  '    if (res.data.user && res.data.user.activeProfileId) {',
+                  '        pm.environment.set("profileId", res.data.user.activeProfileId);',
+                  '    }',
+                  '    pm.test("Encrypted Google login succeeded", function () { pm.expect(res.success).to.eql(true); });',
+                  '} else {',
+                  '    pm.test("Rejects missing/invalid googleIdToken safely (400 or 401)", function () { pm.expect([400, 401]).to.include(pm.response.code); });',
+                  '}',
+                ],
+              },
+            },
+          ],
+          request: {
+            auth: { type: 'noauth' },
+            method: 'POST',
+            header: [{ key: 'Content-Type', value: 'application/json' }],
+            body: {
+              mode: 'raw',
+              raw: JSON.stringify(
+                {
+                  idToken: '{{googleIdToken}}',
+                },
+                null,
+                2
+              ),
+            },
+            url: {
+              raw: '{{baseUrl}}/auth/oauth/google/token',
+              host: ['{{baseUrl}}'],
+              path: ['auth', 'oauth', 'google', 'token'],
+            },
+            description: 'Encrypted /api/v1 Google ID token login endpoint (uses X-Encrypted-Key + AES-256-GCM envelope).',
+          },
+        },
+        {
+          name: '1.8 Google OAuth Authorization URL',
+          event: [
+            {
+              listen: 'test',
+              script: {
+                type: 'text/javascript',
+                exec: [
+                  'pm.test("Responds with URL (200) or missing-secret config error (500)", function () { pm.expect([200, 500]).to.include(pm.response.code); });',
+                ],
+              },
+            },
+          ],
+          request: {
+            auth: { type: 'noauth' },
+            method: 'GET',
+            header: [{ key: 'Accept', value: 'application/json' }],
+            url: {
+              raw: '{{baseUrl}}/auth/oauth/google',
+              host: ['{{baseUrl}}'],
+              path: ['auth', 'oauth', 'google'],
+            },
+            description: 'Returns Google OAuth web redirect URL when GOOGLE_CLIENT_SECRET is configured.',
+          },
+        },
+        {
+          name: '1.9 Get Current User Alias (/me)',
+          event: [
+            {
+              listen: 'test',
+              script: {
+                type: 'text/javascript',
+                exec: [
+                  'pm.test("Status is 200", function () { pm.response.to.have.status(200); });',
+                ],
+              },
+            },
+          ],
+          request: {
+            method: 'GET',
+            header: [],
+            url: {
+              raw: '{{baseUrl}}/me',
+              host: ['{{baseUrl}}'],
+              path: ['me'],
+            },
+            description: 'Shortcut alias for /api/v1/auth/me.',
+          },
+        },
+        {
+          name: '1.10 Get User Profile (/users/profile)',
+          event: [
+            {
+              listen: 'test',
+              script: {
+                type: 'text/javascript',
+                exec: [
+                  'pm.test("Status is 200", function () { pm.response.to.have.status(200); });',
+                ],
+              },
+            },
+          ],
+          request: {
+            method: 'GET',
+            header: [],
+            url: {
+              raw: '{{baseUrl}}/users/profile',
+              host: ['{{baseUrl}}'],
+              path: ['users', 'profile'],
+            },
+            description: 'Compatibility endpoint returning logged-in user and birth details.',
+          },
+        },
+        {
+          name: '1.11 Update User Profile (/users/profile)',
+          event: [
+            {
+              listen: 'test',
+              script: {
+                type: 'text/javascript',
+                exec: [
+                  'pm.test("Status is 200", function () { pm.response.to.have.status(200); });',
+                ],
+              },
+            },
+          ],
+          request: {
+            method: 'PUT',
+            header: [{ key: 'Content-Type', value: 'application/json' }],
+            body: {
+              mode: 'raw',
+              raw: JSON.stringify(
+                {
+                  fullName: 'Aarav S. Mehta',
+                  gender: 'male',
+                  dob: '1995-03-15',
+                  tobChoice: 'exact',
+                  tobTime: '10:30:00',
+                  pob: 'Mumbai, Maharashtra, India',
+                },
+                null,
+                2
+              ),
+            },
+            url: {
+              raw: '{{baseUrl}}/users/profile',
+              host: ['{{baseUrl}}'],
+              path: ['users', 'profile'],
+            },
+            description: 'Updates primary user profile and birth details.',
           },
         },
       ],
@@ -212,7 +579,7 @@ const collection = {
                 type: 'text/javascript',
                 exec: [
                   'if (pm.response.code === 201) {',
-                  '    var res = pm.response.json();',
+                  '    ' + DECRYPTED_JSON_HELPER,
                   '    if (res.data && res.data.id) {',
                   '        pm.environment.set("profileId", res.data.id);',
                   '        console.log("Profile ID stored:", res.data.id);',
@@ -287,19 +654,6 @@ const collection = {
               path: ['profiles', '{{profileId}}'],
             },
             description: 'Updates details of a family profile.',
-          },
-        },
-        {
-          name: '2.5 Delete Profile',
-          request: {
-            method: 'DELETE',
-            header: [],
-            url: {
-              raw: '{{baseUrl}}/profiles/{{profileId}}',
-              host: ['{{baseUrl}}'],
-              path: ['profiles', '{{profileId}}'],
-            },
-            description: 'Deletes a family profile.',
           },
         },
       ],
@@ -558,7 +912,7 @@ const collection = {
                 type: 'text/javascript',
                 exec: [
                   'if (pm.response.code === 200) {',
-                  '    var res = pm.response.json();',
+                  '    ' + DECRYPTED_JSON_HELPER,
                   '    if (res.data && res.data.matchId) {',
                   '        pm.environment.set("matchId", res.data.matchId);',
                   '        console.log("Match ID stored:", res.data.matchId);',
@@ -723,7 +1077,7 @@ const collection = {
                 type: 'text/javascript',
                 exec: [
                   'if (pm.response.code === 202) {',
-                  '    var res = pm.response.json();',
+                  '    ' + DECRYPTED_JSON_HELPER,
                   '    if (res.data && res.data.reportJobId) {',
                   '        pm.environment.set("reportJobId", res.data.reportJobId);',
                   '        console.log("Report Job ID stored:", res.data.reportJobId);',
@@ -845,7 +1199,7 @@ const collection = {
                 type: 'text/javascript',
                 exec: [
                   'if (pm.response.code === 202 || pm.response.code === 200) {',
-                  '    var res = pm.response.json();',
+                  '    ' + DECRYPTED_JSON_HELPER,
                   '    if (res.data && res.data.reportId) {',
                   '        pm.environment.set("reportId", res.data.reportId);',
                   '        console.log("Report ID stored successfully:", res.data.reportId);',
@@ -1080,6 +1434,43 @@ const collection = {
               path: ['numerology', 'compatibility'],
             },
             description: 'Computes numerological compatibility across the 3 Pillars of Harmony (Emotional, Intellectual, Long-Term Vision) for Screen 10.',
+          },
+        },
+        {
+          name: '11.9 Download 10-Page Numerology PDF Report',
+          event: [
+            {
+              listen: 'test',
+              script: {
+                type: 'text/javascript',
+                exec: [
+                  'pm.test("Status is 200", function () { pm.response.to.have.status(200); });',
+                  'pm.test("Content-Type is application/pdf", function () { pm.expect(pm.response.headers.get("Content-Type")).to.include("application/pdf"); });',
+                ],
+              },
+            },
+          ],
+          request: {
+            method: 'POST',
+            header: [{ key: 'Content-Type', value: 'application/json' }],
+            body: {
+              mode: 'raw',
+              raw: JSON.stringify(
+                {
+                  fullName: 'Arjun Sharma',
+                  dob: '1999-07-29',
+                  targetDate: '2026-11-29',
+                },
+                null,
+                2
+              ),
+            },
+            url: {
+              raw: '{{baseUrl}}/numerology/report/download',
+              host: ['{{baseUrl}}'],
+              path: ['numerology', 'report', 'download'],
+            },
+            description: 'Generates and downloads the dedicated 10-page Chaldean Numerology PDF report (encrypted request body, binary PDF response).',
           },
         },
       ],
@@ -1372,6 +1763,55 @@ const collection = {
               query: [{ key: 'lang', value: 'mr' }],
             },
             description: 'Returns daily astrology forecast, Panchang snippet (Tithi, Nakshatra, Abhijit), career/finance/relationships domains, and affirmations in Marathi.',
+          },
+        },
+      ],
+    },
+    {
+      name: 'Flow 13: Contact Us & Support',
+      item: [
+        {
+          name: '13.1 Submit Contact Us Inquiry',
+          event: [
+            {
+              listen: 'test',
+              script: {
+                type: 'text/javascript',
+                exec: [
+                  'pm.test("Status is 201", function () { pm.response.to.have.status(201); });',
+                  DECRYPTED_JSON_HELPER,
+                  'pm.test("Inquiry recorded with inquiryId", function () {',
+                  '    pm.expect(res.success).to.eql(true);',
+                  '    pm.expect(res.data.inquiryId).to.be.a("string");',
+                  '    pm.expect(res.data.status).to.eql("received");',
+                  '});',
+                ],
+              },
+            },
+          ],
+          request: {
+            auth: { type: 'noauth' },
+            method: 'POST',
+            header: [{ key: 'Content-Type', value: 'application/json' }],
+            body: {
+              mode: 'raw',
+              raw: JSON.stringify(
+                {
+                  fullName: 'Aarav Mehta',
+                  email: 'aarav@example.com',
+                  subject: 'Report inquiry, payment support, or general question',
+                  message: 'Hello Vidhilikhit team, I need assistance with my personalized Kundali PDF report.',
+                },
+                null,
+                2
+              ),
+            },
+            url: {
+              raw: '{{baseUrl}}/contact',
+              host: ['{{baseUrl}}'],
+              path: ['contact'],
+            },
+            description: 'Submits a Contact Us inquiry (Full Name, Email Address, Subject, Message), stores it in MySQL contact_inquiries, and dispatches an email to official@vidhilikhit.net.',
           },
         },
       ],

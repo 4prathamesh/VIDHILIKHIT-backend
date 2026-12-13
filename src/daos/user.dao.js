@@ -250,14 +250,21 @@ class UserDao {
   }
 
   /**
-   * Links OAuth credentials to existing user.
+   * Safely links OAuth credentials to an existing user without overwriting an existing provider or password.
    */
-  async linkOAuthProvider(userId, authProvider, providerId) {
-    await query(`UPDATE users SET auth_provider = ?, provider_id = ? WHERE id = ?`, [
-      authProvider,
-      providerId,
-      userId,
-    ]);
+  async linkOAuthProvider(userId, authProvider, providerId, avatarUrl = null) {
+    const result = await query(
+      `UPDATE users
+       SET auth_provider = ?,
+           provider_id = ?,
+           avatar_url = CASE
+             WHEN ? IS NOT NULL AND (avatar_url IS NULL OR avatar_url LIKE '%/default%.jpg') THEN ?
+             ELSE avatar_url
+           END
+       WHERE id = ? AND (provider_id IS NULL OR provider_id = ?)`,
+      [authProvider, providerId, avatarUrl, avatarUrl, userId, providerId]
+    );
+    return result.affectedRows > 0;
   }
 }
 
