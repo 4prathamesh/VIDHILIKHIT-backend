@@ -40,9 +40,49 @@ function createContactRateLimiter(options = {}) {
 
 const contactRateLimiter = createContactRateLimiter();
 
+function createForgotPasswordRateLimiter(options = {}) {
+  return rateLimit({
+    windowMs: options.windowMs || 15 * 60 * 1000,
+    limit: options.limit || 5,
+    standardHeaders: true,
+    legacyHeaders: false,
+    handler: (req, res) => {
+      return res.status(429).json({
+        success: false,
+        message: "Too many password reset OTP requests. Please try again later.",
+        timestamp: new Date().toISOString(),
+      });
+    },
+  });
+}
+
+const forgotPasswordRateLimiter = createForgotPasswordRateLimiter();
+
+function createOtpVerifyRateLimiter(options = {}) {
+  return rateLimit({
+    windowMs: options.windowMs || 15 * 60 * 1000,
+    limit: options.limit || 10,
+    standardHeaders: true,
+    legacyHeaders: false,
+    handler: (req, res) => {
+      return res.status(429).json({
+        success: false,
+        message: "Too many OTP verification attempts. Please try again later.",
+        timestamp: new Date().toISOString(),
+      });
+    },
+  });
+}
+
+const otpVerifyRateLimiter = createOtpVerifyRateLimiter();
+
 module.exports = {
   createGoogleLoginRateLimiter,
   googleLoginRateLimiter,
   createContactRateLimiter,
   contactRateLimiter,
+  createForgotPasswordRateLimiter,
+  forgotPasswordRateLimiter,
+  createOtpVerifyRateLimiter,
+  otpVerifyRateLimiter,
 };

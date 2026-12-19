@@ -33,10 +33,34 @@ class AuthController {
     }
   }
 
+  async verifyResetOtp(req, res, next) {
+    try {
+      const { email, otp } = req.body;
+      const result = await authService.verifyResetOtp(email, otp);
+      return success(res, { verified: result.verified }, result.message, 200);
+    } catch (err) {
+      next(err);
+    }
+  }
+
   async resetPassword(req, res, next) {
     try {
-      const { token, newPassword } = req.body;
-      const result = await authService.resetPassword(token, newPassword);
+      const { email, otp, newPassword } = req.body;
+      const result = await authService.resetPassword(email, otp, newPassword);
+      return success(res, null, result.message, 200);
+    } catch (err) {
+      next(err);
+    }
+  }
+
+  async changePassword(req, res, next) {
+    try {
+      const { currentPassword, newPassword } = req.body;
+      const result = await authService.changePassword(
+        req.user.userId,
+        currentPassword,
+        newPassword,
+      );
       return success(res, null, result.message, 200);
     } catch (err) {
       next(err);

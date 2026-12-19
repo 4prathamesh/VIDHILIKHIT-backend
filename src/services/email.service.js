@@ -73,35 +73,53 @@ class EmailService {
   }
 
   /**
-   * Sends password reset email with the raw token.
+   * Sends password reset email with a 6-digit OTP.
    * @param {string} toEmail
-   * @param {string} rawToken
+   * @param {string} otp
+   * @param {number} [expiresInMinutes]
+   * @param {string} [fullName]
    */
-  async sendPasswordResetEmail(toEmail, rawToken) {
-    const resetUrl = `${config.passwordReset.frontendUrl}/reset-password?token=${rawToken}`;
+  async sendPasswordResetOtpEmail(
+    toEmail,
+    otp,
+    expiresInMinutes = config.passwordReset.expiresInMinutes,
+    fullName = 'User'
+  ) {
+    const safeName = stripHeaderBreaks(fullName || 'User');
 
-    console.log(`\n======================================================`);
-    console.log(`🔑 PASSWORD RESET REQUEST FOR: ${toEmail}`);
-    console.log(`🔗 Reset URL: ${resetUrl}`);
-    console.log(`🎟️ Raw Reset Token: ${rawToken}`);
-    console.log(`⏳ Expires in: ${config.passwordReset.expiresInMinutes} minutes`);
-    console.log(`======================================================\n`);
+    if (config.nodeEnv !== 'production') {
+      console.log(`\n======================================================`);
+      console.log(`🔑 PASSWORD RESET OTP REQUEST FOR: ${toEmail}`);
+      console.log(`🔢 OTP Code: ${otp}`);
+      console.log(`⏳ Expires in: ${expiresInMinutes} minutes`);
+      console.log(`======================================================\n`);
+    }
 
     try {
       const transporter = await this.getTransporter();
       const info = await transporter.sendMail({
         from: config.smtp.from,
         to: toEmail,
-        subject: 'Password Reset Request - Vidhilikhit',
+        subject: 'Your Password Reset OTP - Vidhilikhit',
+        text: [
+          `Hello ${safeName},`,
+          '',
+          `Your Vidhilikhit password reset OTP is: ${otp}`,
+          '',
+          `This OTP will expire in ${expiresInMinutes} minutes. Do not share this code with anyone.`,
+          '',
+          'If you did not request a password reset, please ignore this email.',
+        ].join('\n'),
         html: `
-          <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
-            <h2>Password Reset Request</h2>
-            <p>You requested to reset your password. Click the link below or copy the token to reset your password:</p>
-            <p><a href="${resetUrl}" style="display:inline-block;padding:10px 20px;background:#4F46E5;color:#fff;text-decoration:none;border-radius:5px;">Reset Password</a></p>
-            <p>Or use this token directly in API requests:</p>
-            <code>${rawToken}</code>
-            <p>This token will expire in ${config.passwordReset.expiresInMinutes} minutes.</p>
-            <p>If you did not request this, please ignore this email.</p>
+          <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; color: #1f2937;">
+            <h2 style="margin-bottom: 8px;">Password Reset OTP</h2>
+            <p>Hello ${escapeHtml(safeName)},</p>
+            <p>Use the 6-digit verification code below to reset your Vidhilikhit account password:</p>
+            <div style="margin: 24px 0; text-align: center;">
+              <span style="display: inline-block; padding: 14px 28px; font-size: 32px; font-weight: 700; letter-spacing: 8px; color: #1e1b4b; background: #eef2ff; border: 1px solid #c7d2fe; border-radius: 8px;">${escapeHtml(otp)}</span>
+            </div>
+            <p>This OTP is valid for <strong>${escapeHtml(expiresInMinutes)} minutes</strong> and can only be used once.</p>
+            <p style="color: #6b7280; font-size: 13px;">For your security, never share this OTP with anyone. If you did not request a password reset, you can safely ignore this email.</p>
           </div>
         `,
       });
@@ -109,8 +127,10 @@ class EmailService {
       if (info && nodemailer.getTestMessageUrl && nodemailer.getTestMessageUrl(info)) {
         console.log('📬 Preview URL: %s', nodemailer.getTestMessageUrl(info));
       }
+      return { sent: true };
     } catch (err) {
       console.warn('Email dispatch warning (continuing execution):', err.message);
+      return { sent: false };
     }
   }
 

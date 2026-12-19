@@ -52,6 +52,21 @@ class UserDao {
   }
 
   /**
+   * Finds a user by numeric primary key ID including password hash (for credential verification).
+   */
+  async findByIdWithPassword(id) {
+    const rows = await query(
+      `SELECT id, public_id AS publicId, email, password_hash,
+              auth_provider AS authProvider
+       FROM users
+       WHERE id = ?
+       LIMIT 1`,
+      [id]
+    );
+    return rows[0] || null;
+  }
+
+  /**
    * Finds a user by numeric primary key ID.
    */
   async findById(id) {

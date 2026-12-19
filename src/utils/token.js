@@ -53,10 +53,52 @@ function hashString(rawString) {
   return crypto.createHash('sha256').update(rawString).digest('hex');
 }
 
+/**
+ * Generates a cryptographically secure 6-digit numeric OTP.
+ * @returns {string}
+ */
+function generateOtp() {
+  return crypto.randomInt(100000, 1000000).toString();
+}
+
+/**
+ * Computes a keyed HMAC-SHA256 hash for a user-scoped OTP (64 hex chars).
+ * @param {number|string} userId
+ * @param {string} otp
+ * @returns {string}
+ */
+function hashOtp(userId, otp) {
+  return crypto
+    .createHmac('sha256', config.jwt.secret)
+    .update(`${userId}:${String(otp).trim()}`)
+    .digest('hex');
+}
+
+/**
+ * Constant-time comparison for equal-length hex digest strings.
+ * @param {string} a
+ * @param {string} b
+ * @returns {boolean}
+ */
+function safeEqualHex(a, b) {
+  if (typeof a !== 'string' || typeof b !== 'string' || a.length !== b.length) {
+    return false;
+  }
+  const bufA = Buffer.from(a, 'hex');
+  const bufB = Buffer.from(b, 'hex');
+  if (bufA.length !== bufB.length || bufA.length === 0) {
+    return false;
+  }
+  return crypto.timingSafeEqual(bufA, bufB);
+}
+
 module.exports = {
   signToken,
   signTokens,
   verifyToken,
   generateRandomToken,
   hashString,
+  generateOtp,
+  hashOtp,
+  safeEqualHex,
 };

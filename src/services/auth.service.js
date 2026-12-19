@@ -8,8 +8,9 @@ const emailService = require("./email.service");
 const {
   signToken,
   signTokens,
-  generateRandomToken,
-  hashString,
+  generateOtp,
+  hashOtp,
+  safeEqualHex,
 } = require("../utils/token");
 const config = require("../config/env");
 
@@ -222,39 +223,46 @@ class AuthService {
   }
 
   /**
-   * Initiates password recovery by email.
+   * Initiates password recovery by sending a 6-digit OTP to email.
    */
   async forgotPassword(email) {
-    const user = await userDao.findByEmail(email);
+    const cleanEmail = String(email || "").toLowerCase().trim();
+    const user = await userDao.findByEmail(cleanEmail);
+    const genericMessage =
+      "If the provided email is registered, a 6-digit password reset OTP has been sent to your email.";
 
     if (!user) {
       return {
-        message:
-          "If the provided email is registered, a password reset link has been dispatched.",
+        message: genericMessage,
       };
     }
 
-    const rawToken = generateRandomToken();
-    const tokenHash = hashString(rawToken);
-    await passwordResetDao.createResetToken(
-      user.id,
-      tokenHash,
-      config.passwordReset.expiresInMinutes,
-    );
+    const otp = generateOtp();
+    const otpHash = hashOtp(user.id, otp);
+    const expiresInMinutes = config.passwordReset.expiresInMinutes;
 
-    emailService.sendPasswordResetEmail(user.email, rawToken).catch((err) => {
-      console.warn("Email dispatch warning:", err.message);
-    });
+    await passwordResetDao.createResetOtp(user.id, otpHash, expiresInMinutes);
+
+    emailService
+      .sendPasswordResetOtpEmail(
+        user.email,
+        otp,
+        expiresInMinutes,
+        user.fullName,
+      )
+      .catch((err) => {
+        console.warn("Email dispatch warning:", err.message);
+      });
 
     const responseData = {
-      message:
-        "If the provided email is registered, a password reset link has been dispatched.",
+      message: genericMessage,
+      expiresInMinutes,
     };
 
     if (config.nodeEnv !== "production") {
       responseData.devDebug = {
-        rawToken,
-        expiresInMinutes: config.passwordReset.expiresInMinutes,
+        otp,
+        expiresInMinutes,
       };
     }
 
@@ -262,30 +270,109 @@ class AuthService {
   }
 
   /**
-   * Resets password using the received token.
+   * Validates the latest active OTP for an email without consuming it.
    */
-  async resetPassword(rawToken, newPassword) {
-    const tokenHash = hashString(rawToken);
-    const activeToken = await passwordResetDao.findValidToken(tokenHash);
-
-    if (!activeToken) {
-      const err = new Error("Password reset token is invalid or has expired.");
+  async _validateActiveOtp(email, otp) {
+    const invalidError = () => {
+      const err = new Error("Invalid or expired OTP.");
       err.statusCode = 400;
-      throw err;
+      return err;
+    };
+
+    const cleanEmail = String(email || "").toLowerCase().trim();
+    const user = await userDao.findByEmail(cleanEmail);
+    if (!user) {
+      throw invalidError();
     }
+
+    const maxAttempts = config.passwordReset.maxAttempts;
+    const activeRecord = await passwordResetDao.findLatestActiveByUserId(user.id);
+    if (!activeRecord || activeRecord.attempts >= maxAttempts) {
+      throw invalidError();
+    }
+
+    const providedHash = hashOtp(user.id, otp);
+    if (!safeEqualHex(activeRecord.token_hash, providedHash)) {
+      await passwordResetDao.recordFailedAttempt(activeRecord.id, maxAttempts);
+      throw invalidError();
+    }
+
+    return { user, activeRecord };
+  }
+
+  /**
+   * Checks whether the submitted 6-digit OTP is valid (for multi-step mobile UX).
+   */
+  async verifyResetOtp(email, otp) {
+    await this._validateActiveOtp(email, otp);
+    return {
+      verified: true,
+      message: "OTP verified successfully.",
+    };
+  }
+
+  /**
+   * Resets password using a verified 6-digit email OTP.
+   */
+  async resetPassword(email, otp, newPassword) {
+    const { user, activeRecord } = await this._validateActiveOtp(email, otp);
 
     const saltRounds = 12;
     const newPasswordHash = await bcrypt.hash(newPassword, saltRounds);
 
-    await passwordResetDao.consumeTokenAndUpdatePassword(
-      activeToken.user_id,
+    await passwordResetDao.consumeOtpAndUpdatePassword(
+      user.id,
       newPasswordHash,
-      activeToken.id,
+      activeRecord.id,
     );
 
     return {
       message:
         "Password has been reset successfully. You may now log in with your new password.",
+    };
+  }
+
+  /**
+   * Changes the password for an authenticated local user after verifying their current password.
+   */
+  async changePassword(userId, currentPassword, newPassword) {
+    const user = await userDao.findByIdWithPassword(userId);
+    if (!user) {
+      const err = new Error("User not found.");
+      err.statusCode = 404;
+      throw err;
+    }
+
+    if (!user.password_hash) {
+      const err = new Error(
+        `This account was created using ${user.authProvider || "an external provider"} and does not have a local password to change.`,
+      );
+      err.statusCode = 400;
+      throw err;
+    }
+
+    const isMatch = await bcrypt.compare(currentPassword, user.password_hash);
+    if (!isMatch) {
+      const err = new Error("Current password is incorrect.");
+      err.statusCode = 401;
+      throw err;
+    }
+
+    const isSamePassword = await bcrypt.compare(newPassword, user.password_hash);
+    if (isSamePassword) {
+      const err = new Error(
+        "New password must be different from current password.",
+      );
+      err.statusCode = 422;
+      throw err;
+    }
+
+    const saltRounds = 12;
+    const newPasswordHash = await bcrypt.hash(newPassword, saltRounds);
+    await userDao.updatePassword(user.id, newPasswordHash);
+
+    return {
+      message: "Password changed successfully.",
     };
   }
 
@@ -378,6 +465,8 @@ class AuthService {
   getAllowedGoogleClientIds() {
     const raw = [
       config.oauth.google.clientId,
+      config.oauth.google.androidClientId,
+      config.oauth.google.iosClientId,
       ...(config.oauth.google.allowedClientIds || []),
     ];
 

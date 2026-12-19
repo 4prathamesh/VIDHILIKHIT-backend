@@ -257,39 +257,54 @@ describe("Vidhilikhit Birth Details Backend API Integration Tests", () => {
   });
 
   // ==========================================
-  // Step 4: Forgot Password Tests
+  // Step 4: Forgot Password (Email OTP) Tests
   // ==========================================
-  describe("Step 4: Forgot and Reset Password", () => {
-    let resetToken;
+  describe("Step 4: Forgot and Reset Password (OTP)", () => {
+    let resetOtp;
 
-    test("Should initiate password reset for registered email and return token in debug mode", async () => {
+    test("Should initiate password reset for registered email and return 6-digit OTP in debug mode", async () => {
       const res = await request("POST", "/api/v1/auth/forgot-password", {
         email: "aarav.sharma@example.com",
       });
 
       assert.strictEqual(res.status, 200);
       assert.strictEqual(res.body.success, true);
-      assert.ok(
-        res.body.data.devDebug.rawToken,
-        "Expected dev debug token for verification",
+      assert.match(
+        res.body.data.devDebug.otp,
+        /^\d{6}$/,
+        "Expected 6-digit dev debug OTP for verification",
       );
-      resetToken = res.body.data.devDebug.rawToken;
+      resetOtp = res.body.data.devDebug.otp;
     });
 
-    test("Should REJECT password reset with invalid token (400 Bad Request)", async () => {
+    test("Should verify valid 6-digit OTP without consuming it", async () => {
+      const res = await request("POST", "/api/v1/auth/verify-reset-otp", {
+        email: "aarav.sharma@example.com",
+        otp: resetOtp,
+      });
+
+      assert.strictEqual(res.status, 200);
+      assert.strictEqual(res.body.success, true);
+      assert.strictEqual(res.body.data.verified, true);
+    });
+
+    test("Should REJECT password reset with invalid OTP (400 Bad Request)", async () => {
+      const wrongOtp = resetOtp === "000000" ? "111111" : "000000";
       const res = await request("POST", "/api/v1/auth/reset-password", {
-        token: "invalid-nonexistent-token-12345",
+        email: "aarav.sharma@example.com",
+        otp: wrongOtp,
         newPassword: "BrandNewPassword999!",
       });
 
       assert.strictEqual(res.status, 400);
       assert.strictEqual(res.body.success, false);
-      assert.match(res.body.message, /invalid or has expired/i);
+      assert.match(res.body.message, /invalid or expired otp/i);
     });
 
-    test("Should successfully reset password with valid token", async () => {
+    test("Should successfully reset password with valid OTP", async () => {
       const res = await request("POST", "/api/v1/auth/reset-password", {
-        token: resetToken,
+        email: "aarav.sharma@example.com",
+        otp: resetOtp,
         newPassword: "BrandNewPassword999!",
       });
 
@@ -298,9 +313,10 @@ describe("Vidhilikhit Birth Details Backend API Integration Tests", () => {
       assert.match(res.body.message, /password has been reset successfully/i);
     });
 
-    test("Should PREVENT reusing the same reset token twice (single-use constraint)", async () => {
+    test("Should PREVENT reusing the same OTP twice (single-use constraint)", async () => {
       const res = await request("POST", "/api/v1/auth/reset-password", {
-        token: resetToken,
+        email: "aarav.sharma@example.com",
+        otp: resetOtp,
         newPassword: "AnotherPassword123!",
       });
 

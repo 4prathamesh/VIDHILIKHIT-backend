@@ -70,13 +70,54 @@ const forgotPasswordSchema = Joi.object({
   }),
 });
 
+const otpRegex = /^\d{6}$/;
+
+const verifyResetOtpSchema = Joi.object({
+  email: Joi.string().trim().email().required().messages({
+    'string.empty': 'Email is required.',
+    'string.email': 'Please provide a valid email address.',
+  }),
+  otp: Joi.string().trim().pattern(otpRegex).required().messages({
+    'string.empty': 'OTP is required.',
+    'string.pattern.base': 'OTP must be a valid 6-digit number.',
+  }),
+});
+
 const resetPasswordSchema = Joi.object({
-  token: Joi.string().trim().required().messages({
-    'string.empty': 'Reset token is required.',
+  email: Joi.string().trim().email().required().messages({
+    'string.empty': 'Email is required.',
+    'string.email': 'Please provide a valid email address.',
+  }),
+  otp: Joi.string().trim().pattern(otpRegex).required().messages({
+    'string.empty': 'OTP is required.',
+    'string.pattern.base': 'OTP must be a valid 6-digit number.',
   }),
   newPassword: Joi.string().min(6).max(100).required().messages({
     'string.empty': 'New password is required.',
     'string.min': 'New password must be at least 6 characters long.',
+  }),
+  confirmPassword: Joi.string().valid(Joi.ref('newPassword')).optional().messages({
+    'any.only': 'Confirm password must match new password.',
+  }),
+});
+
+const changePasswordSchema = Joi.object({
+  currentPassword: Joi.string().required().messages({
+    'string.empty': 'Current password is required.',
+    'any.required': 'Current password is required.',
+  }),
+  newPassword: Joi.string()
+    .min(6)
+    .max(100)
+    .invalid(Joi.ref('currentPassword'))
+    .required()
+    .messages({
+      'string.empty': 'New password is required.',
+      'string.min': 'New password must be at least 6 characters long.',
+      'any.invalid': 'New password must be different from current password.',
+    }),
+  confirmPassword: Joi.string().valid(Joi.ref('newPassword')).optional().messages({
+    'any.only': 'Confirm password must match new password.',
   }),
 });
 
@@ -84,5 +125,7 @@ module.exports = {
   registerSchema,
   loginSchema,
   forgotPasswordSchema,
+  verifyResetOtpSchema,
   resetPasswordSchema,
+  changePasswordSchema,
 };

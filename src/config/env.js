@@ -18,7 +18,8 @@ module.exports = {
     expiresIn: process.env.JWT_EXPIRES_IN || '24h',
   },
   passwordReset: {
-    expiresInMinutes: parseInt(process.env.PASSWORD_RESET_TOKEN_EXPIRES_MINUTES, 10) || 60,
+    expiresInMinutes: parseInt(process.env.PASSWORD_RESET_OTP_EXPIRES_MINUTES || process.env.PASSWORD_RESET_TOKEN_EXPIRES_MINUTES, 10) || 10,
+    maxAttempts: parseInt(process.env.PASSWORD_RESET_OTP_MAX_ATTEMPTS, 10) || 5,
     frontendUrl: process.env.APP_FRONTEND_URL || 'http://localhost:3000',
   },
   oauth: {
